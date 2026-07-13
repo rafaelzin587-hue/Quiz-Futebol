@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FutQuiz Master - Jogo de Perguntas de Futebol</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #0b0f19;
+            color: #ffffff;
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 480px;
+            margin: 20px auto;
+            background: #161c2a;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0px 8px 24px rgba(0, 255, 76, 0.15);
+        }
+        h2, h3 { color: #00ff4c; margin-top: 0; }
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: none;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        input { background: #222d42; color: white; }
+        button {
+            background-color: #00ff4c;
+            color: #0b0f19;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover { background-color: #00cc3d; transform: scale(1.02); }
+        .hidden { display: none; }
+        .btn-opcao {
+            background-color: #1f293d;
+            color: white;
+            text-align: left;
+            border-left: 5px solid #00ff4c;
+        }
+        .btn-opcao:hover { background-color: #2a3752; }
+        #aviso { font-size: 13px; color: #a0aec0; margin-top: 15px; line-height: 1.4; }
+        
+        /* Estilo do Top 10 */
+        .ranking-lista {
+            text-align: left;
+            background: #1f293d;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .ranking-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #2d3748;
+            font-size: 14px;
+        }
+        .ranking-item:last-child { border: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- TELA INICIAL -->
+    <div id="tela-inicial">
+        <h2>⚽ FutQuiz Master ⚽</h2>
+        <p>Espero que goste do jogo! 😊</p>
+        
+        <input type="text" id="nome" placeholder="Seu Nome ou Apelido" required>
+        <input type="text" id="pais" placeholder="Seu País (Ex: Brasil)" required>
+        
+        <button onclick="iniciarJogo()">Começar a Jogar</button>
+        
+        <p id="aviso">⚠️ <strong>Aviso do Jogo:</strong> Teste sua mente! O desafio avança por perguntas fáceis, medianas, difíceis até o nível IMPOSSÍVEL. Entre no ranking!</p>
+        
+        <h3>🏆 TOP 10 PLACAR</h3>
+        <div class="ranking-lista" id="ranking-inicial"><!-- Injetado por JS --></div>
+    </div>
+
+    <!-- TELA DO JOGO -->
+    <div id="tela-jogo" class="hidden">
+        <h3 id="boas-vindas"></h3>
+        <p id="nivel-tag" style="font-weight: bold; color: #00ff4c; letter-spacing: 1px;"></p>
+        <p id="pergunta-texto" style="font-size: 18px; margin: 20px 0;"></p>
+        <div id="opcoes"></div>
+    </div>
+
+    <!-- TELA FINAL -->
+    <div id="tela-final" class="hidden">
+        <h2>Fim de Jogo!</h2>
+        <p id="resultado-final" style="font-size: 18px;"></p>
+        
+        <h3>🏆 TOP 10 ATUALIZADO</h3>
+        <div class="ranking-lista" id="ranking-final"><!-- Injetado por JS --></div>
+        
+        <button onclick="reiniciar()" style="margin-top: 20px;">Jogar Novamente</button>
+    </div>
+</div>
+
+<script>
+    const perguntas = [
+        { nivel: "FÁCIL", p: "Quantos jogadores de linha tem um time de futebol em campo?", o: ["11 jogadores", "10 jogadores", "5 jogadores", "9 jogadores"], c: 1 },
+        { nivel: "MEDIANA", p: "Qual país ganhou a Copa do Mundo de 2014 no Brasil?", o: ["Brasil", "Argentina", "Alemanha", "França"], c: 2 },
+        { nivel: "DIFÍCIL", p: "Quem é o maior artilheiro da história das Copas do Mundo masculinas?", o: ["Pelé", "Marta", "Ronaldo Fenômeno", "Miroslav Klose"], c: 3 },
+        { nivel: "IMPOSSÍVEL", p: "Em que ano exato foi fundada a FIFA?", o: ["1904", "1898", "1920", "1912"], c: 0 }
+    ];
+
+    let indiceAtual = 0;
+    let acertos = 0;
+    let jogadorAtual = "";
+    let paisAtual = "";
+
+    // Carrega o Top 10 assim que abre a página
+    window.onload = function() {
+        exibirRanking();
+    };
+
+    function iniciarJogo() {
+        jogadorAtual = document.getElementById('nome').value.trim();
+        paisAtual = document.getElementById('pais').value.trim();
+
+        if(!jogadorAtual || !paisAtual) {
+            alert("Por favor, preencha seu nome/apelido e seu país!");
+            return;
+        }
+
+        document.getElementById('tela-inicial').classList.add('hidden');
+        document.getElementById('tela-jogo').classList.remove('hidden');
+        document.getElementById('boas-vindas').innerText = `Boa sorte, ${jogadorAtual} de ${paisAtual}!`;
+        carregarPergunta();
+    }
+
+    function carregarPergunta() {
+        if(indiceAtual >= perguntas.length) {
+            finalizarJogo();
+            return;
+        }
+
+        const atual = perguntas[indiceAtual];
+        document.getElementById('nivel-tag').innerText = `NÍVEL: ${atual.nivel}`;
+        document.getElementById('pergunta-texto').innerText = atual.p;
+        
+        const containerOpcoes = document.getElementById('opcoes');
+        containerOpcoes.innerHTML = "";
+
+        atual.o.forEach((opcao, index) => {
+            const btn = document.createElement('button');
+            btn.innerText = opcao;
+            btn.className = "btn-opcao";
+            btn.onclick = () => verificarResposta(index);
+            containerOpcoes.appendChild(btn);
+        });
+    }
+
+    function verificarResposta(escolhida) {
+        if(escolhida === perguntas[indiceAtual].c) {
+            acertos++;
+            alert("Correto! 🎉");
+        } else {
+            alert("Errado! 😢");
+        }
+        indiceAtual++;
+        carregarPergunta();
+    }
+
+    function finalizarJogo() {
+        salvarPlacar(jogadorAtual, paisAtual, acertos);
+        
+        document.getElementById('tela-jogo').classList.add('hidden');
+        document.getElementById('tela-final').classList.remove('hidden');
+        document.getElementById('resultado-final').innerText = `Você acertou ${acertos} de ${perguntas.length} perguntas!`;
+        
+        exibirRanking();
+    }
+
+    function salvarPlacar(nome, pais, pontos) {
+        let ranking = JSON.parse(localStorage.getItem('futquiz_ranking')) || [];
+        ranking.push({ nome: nome, pais: pais, pontos: pontos });
+        
+        // Organiza por pontuação (maior primeiro)
+        ranking.sort((a, b) => b.pontos - a.pontos);
+        
+        // Corta para manter apenas os 10 melhores
+        ranking = ranking.slice(0, 10);
+        
+        localStorage.setItem('futquiz_ranking', JSON.stringify(ranking));
+    }
+
+    function exibirRanking() {
+        const ranking = JSON.parse(localStorage.getItem('futquiz_ranking')) || [];
+        const htmlConteudo = ranking.length === 0 
+            ? "<p style='text-align:center; color:#718096; margin:0;'>Nenhum recorde ainda. Seja o primeiro!</p>"
+            : ranking.map((j, i) => `
+                <div class="ranking-item">
+                    <span><strong>${i+1}°</strong> ${j.nome} (${j.pais})</span>
+                    <span style="color:#00ff4c;">${j.pontos} pts</span>
+                </div>
+            `).join('');
+
+        document.getElementById('ranking-inicial').innerHTML = htmlConteudo;
+        document.getElementById('ranking-final').innerHTML = htmlConteudo;
+    }
+
+    function reiniciar() {
+        indiceAtual = 0;
+        acertos = 0;
+        document.getElementById('tela-final').classList.add('hidden');
+        document.getElementById('tela-inicial').classList.remove('hidden');
+        document.getElementById('nome').value = "";
+        document.getElementById('pais').value = "";
+        exibirRanking();
+    }
+</script>
+</body>
+</html>
